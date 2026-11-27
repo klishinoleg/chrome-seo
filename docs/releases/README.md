@@ -22,3 +22,4 @@
 | [0.1.14](0.1.14.md) | Переходы при автоисправлении запроса Яндексом | [4c40946](https://github.com/klishinoleg/chrome-seo/commit/4c40946) |
 | [0.1.15](0.1.15.md) | Дневная история ссылок Search Console и метки NEW | [2106ec2](https://github.com/klishinoleg/chrome-seo/commit/2106ec2) |
 | [0.1.16](0.1.16.md) | Свежее чтение Search Console после переключения проекта | [1849fda](https://github.com/klishinoleg/chrome-seo/commit/1849fda) |
+| [0.1.17](0.1.17.md) | Надёжное сохранение GSC и возрастная окраска строк | [Выпуск 0.1.17](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.17.md) |

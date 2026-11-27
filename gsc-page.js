@@ -1,9 +1,12 @@
 'use strict';
 (() => {
- const collectorRevision = 2;
+ const collectorRevision = 3;
  const previousCollector = globalThis.SeoGscPage;
  if (previousCollector?.collectorRevision === collectorRevision) return;
  const marker = 'data-seo-gsc-history';
+ const ageMarker = 'data-seo-gsc-history-age';
+ const ageStyleMarker = 'data-seo-gsc-history-age-style';
+ const ageColor = '--seo-gsc-history-age-color';
  const help = 'Снимите фильтры и откройте таблицу доменов с известным диапазоном строк. Сохраняйте каждую страницу отдельно; 500 / 1000 / все строки ускорят сбор.';
  const reportSelector = 'div[jsname="jyrRxf"][jscontroller="uk9a3"]';
  const columnNames = [['Сайт', 'Site'], ['Страницы со ссылками на ресурс', 'Linking pages'], ['Страницы назначения', 'Target pages']];
@@ -147,7 +150,30 @@
   if (days < 365) return `${Math.floor(days / 30)} м`;
   return `${Math.floor(days / 365)} г`;
  }
- function cleanup() { document.querySelectorAll(`[${marker}]`).forEach(node => node.remove()); }
+ function cleanup() {
+  document.querySelectorAll(`[${marker}], [${ageStyleMarker}]`).forEach(node => node.remove());
+  document.querySelectorAll(`[${ageMarker}]`).forEach(row => {
+   row.removeAttribute(ageMarker); row.style.removeProperty(ageColor);
+  });
+ }
+ function ageStyles() {
+  const style = document.createElement('style'); style.setAttribute(ageStyleMarker, '');
+  style.textContent = `table.i3WFpf tbody tr[${ageMarker}] > td { background-color: var(${ageColor}) !important; }`;
+  (document.head || document.documentElement).append(style);
+ }
+ function ageBounds(domains) {
+  const times = domains.map(item => Date.parse(item.firstSeenAt)).filter(Number.isFinite);
+  return times.length ? {oldest: Math.min(...times), newest: Math.max(...times)} : null;
+ }
+ function colorAge(row, item, bounds, hasBaseline) {
+  if (!hasBaseline) return;
+  const timestamp = Date.parse(item?.firstSeenAt);
+  if (item && (!bounds || !Number.isFinite(timestamp))) return;
+  const progress = !item || bounds.newest === bounds.oldest ? 1 :
+   Math.max(0, Math.min(1, (timestamp - bounds.oldest) / (bounds.newest - bounds.oldest)));
+  row.setAttribute(ageMarker, '');
+  row.style.setProperty(ageColor, `hsl(${Math.round(progress * 280)} 65% 32% / 16%)`);
+ }
  let generation = 0, timer, lastKey = '', applying = false, cellSequence = 0;
  const cellIds = new WeakMap();
  async function annotate() {
@@ -163,10 +189,13 @@
    const {table} = activeReport(id);
    const entries = new Map(state.summary.domains.map(item => [item.domain, item]));
    const hasBaseline = (state.summary.measurementCount || 0) > 0;
+   const bounds = ageBounds(state.summary.domains);
    applying = true;
+   ageStyles();
    for (const cell of table.querySelectorAll('tbody tr td:first-child[data-string-value]')) {
     const item = entries.get(cell.getAttribute('data-string-value').toLowerCase());
     if (!item && !hasBaseline) continue;
+    colorAge(cell.parentElement, item, bounds, hasBaseline);
     const note = document.createElement('span'); note.setAttribute(marker, '');
     const delta = Number.isSafeInteger(item?.deltaLinks) ? `${item.deltaLinks > 0 ? '+' : ''}${item.deltaLinks}` : '—';
     const cells = [...cell.parentElement.querySelectorAll('td')];
@@ -188,7 +217,7 @@
     note.style.cssText = 'font:11px/1.4 Arial,sans-serif;color:#5c6654;white-space:normal';
     cell.append(note);
    }
-  } catch { /* Existing page stays usable when extension storage is unavailable. */ }
+  } catch { cleanup(); /* Remove only our annotations when the report becomes unavailable. */ }
   finally { applying = false; }
  }
  function key() {

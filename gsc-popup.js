@@ -14,11 +14,40 @@
   if (/changed|disconnected|handle.*unavailable/i.test(error)) return 'История сохранена локально. Подключение папки изменилось или недоступно. Проверьте прежнюю папку в библиотеке и повторите синхронизацию JSON в GSC.';
   return 'История сохранена локально. JSON пока не обновлён. Проверьте файл истории и доступ к папке в библиотеке, затем повторите синхронизацию JSON в GSC.';
  }
- async function call(action, tab, snapshot) {
-  const result = await chrome.runtime.sendMessage({type: 'seoGscHistory', action, tabId: tab.id,
-   resourceId: globalThis.SeoGscPage.resource(tab.url), ...(snapshot ? {snapshot} : {})});
+ function deadline(promise) {
+  return new Promise((resolve, reject) => {
+   const timer = setTimeout(() => reject(new Error('GSC response timeout')), 20000);
+   Promise.resolve(promise).then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+  });
+ }
+ async function call(action, tab, snapshot, captureId) {
+  let result;
+  try {
+   result = await deadline(chrome.runtime.sendMessage({type: 'seoGscHistory', action, tabId: tab.id,
+    resourceId: globalThis.SeoGscPage.resource(tab.url), ...(snapshot ? {snapshot} : {}), ...(captureId ? {captureId} : {})}));
+  } catch {
+   const error = new Error('Связь с фоновым процессом прервалась или ответ задержался. Повторите проверку.');
+   error.transportFailure = true;
+   throw error;
+  }
   if (!result?.ok) throw new Error(result?.error || 'История Search Console недоступна.');
   return result.result;
+ }
+ async function reconcileCapture(tab, captureId, current) {
+  const uncertain = 'Результат сохранения не подтвержден. Проверьте время последней проверки перед повторным сохранением. Если ошибка повторяется, перезагрузите расширение и вкладку GSC.';
+  try {
+   const [actual] = await chrome.tabs.query({active: true, currentWindow: true});
+   if (current !== generation) return;
+   if (actual?.id !== tab.id || actual.url !== tab.url) throw new Error('Page changed');
+   // Read the durable receipt only. Replaying a mutation after losing its reply is unsafe.
+   const state = await call('captureStatus', actual, undefined, captureId);
+   if (current !== generation) return;
+   const [latest] = await chrome.tabs.query({active: true, currentWindow: true});
+   if (latest?.id !== tab.id || latest.url !== tab.url) throw new Error('Page changed');
+   render(state);
+   $('gsc-status').textContent = state.capture?.id === captureId && state.capture.status === 'committed' ?
+    'Страница сохранена локально. Ответ прервался; сохранение подтверждено по истории. Состояние JSON показано ниже.' : uncertain;
+  } catch { if (current === generation) $('gsc-status').textContent = uncertain; }
  }
  function render(state) {
   const summary = state?.summary;
@@ -80,10 +109,18 @@
    const [actual] = await chrome.tabs.query({active: true, currentWindow: true});
    if (current !== generation || actual?.id !== tab.id || actual.url !== tab.url || collected?.snapshot?.url !== tab.url ||
        collected.snapshot.resourceId !== globalThis.SeoGscPage.resource(tab.url)) throw new Error('Страница изменилась во время чтения. Повторите проверку.');
-   const state = await call('capture', actual, collected.snapshot);
+   const captureId = crypto.randomUUID();
+   let state;
+   try { state = await call('capture', actual, collected.snapshot, captureId); }
+   catch (error) {
+    if (!error.transportFailure) throw error;
+    await reconcileCapture(actual, captureId, current);
+    return;
+   }
    if (current !== generation) return;
    render(state); $('gsc-status').textContent = state.summary?.unchangedCapture ? 'Без изменений · время проверки обновлено.' : 'Страница добавлена в накопленный день по Москве.';
-   await chrome.scripting.executeScript({target: {tabId: tab.id}, func: () => globalThis.SeoGscPage?.annotate()}).catch(() => {});
+   // Annotation is optional; it must not hold the Save button after durable capture.
+   void chrome.scripting.executeScript({target: {tabId: tab.id}, func: () => globalThis.SeoGscPage?.annotate()}).catch(() => {});
   } catch (error) { if (current === generation) $('gsc-status').textContent = error.message; }
   finally { busy = false; $('gsc-capture').disabled = !globalThis.SeoGscPage.resource(activeTab?.url); }
  });
