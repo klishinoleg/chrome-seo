@@ -48,7 +48,7 @@
  });
  $('dash-open').addEventListener('click', async () => {
   const state = await call('get').catch(() => null);
-  chrome.tabs.create({url: state?.url || 'http://127.0.0.1:8765'});
+  chrome.tabs.create({url: state?.url || 'https://gsc.klishinoleg.work'});
  });
  call('get').then(render).catch(error => { $('dash-status').textContent = error.message; });
 })();

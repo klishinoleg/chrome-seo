@@ -24,3 +24,4 @@
 | [0.1.16](0.1.16.md) | Свежее чтение Search Console после переключения проекта | [1849fda](https://github.com/klishinoleg/chrome-seo/commit/1849fda) |
 | [0.1.17](0.1.17.md) | Надёжное сохранение GSC и возрастная окраска строк | [Выпуск 0.1.17](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.17.md) |
 | [0.1.18](0.1.18.md) | Сбор ссылок и индексирования в SEO-дашборд | [Выпуск 0.1.18](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.18.md) |
+| [0.1.19](0.1.19.md) | Дашборд на сервере gsc.klishinoleg.work | [Выпуск 0.1.19](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.19.md) |
