@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "SEO / инспектор",
-  "version": "0.1.17",
+  "version": "0.1.18",
   "description": "META, ключевые слова, микроразметка и внешние ссылки текущей страницы.",
   "permissions": [
     "activeTab",
     "scripting",
-    "storage"
+    "storage",
+    "alarms"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -52,7 +53,8 @@
         "https://search.google.com/search-console/*"
       ],
       "js": [
-        "gsc-page.js"
+        "gsc-page.js",
+        "gsc-dashboard-button.js"
       ],
       "run_at": "document_idle"
     }
@@ -73,6 +75,8 @@
     "https://yandex.ru/*",
     "https://www.yandex.ru/*",
     "https://wordstat.yandex.ru/*",
-    "https://search.google.com/*"
+    "https://search.google.com/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
   ]
 }
