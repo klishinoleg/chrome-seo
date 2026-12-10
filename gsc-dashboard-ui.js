@@ -1,0 +1,54 @@
+'use strict';
+// SETTINGS → "Дашборд SEO": dashboard address, API token, daily collection and a manual run.
+(() => {
+ const $ = id => document.getElementById(id);
+ if (!$('dash-url')) return;
+ const call = (action, extra = {}) => chrome.runtime.sendMessage({type: 'seoDashboard', action, ...extra}).then(response => {
+  if (!response?.ok) throw new Error(response?.error || 'Расширение не ответило.');
+  return response.result;
+ });
+ let timer = null;
+ function render(state) {
+  $('dash-url').value = state.url;
+  $('dash-token').placeholder = state.hasToken ? 'Токен сохранён (пустое поле оставляет его)' : 'Токен из `python -m seo_dashboard token`';
+  $('dash-auto').checked = state.autoDaily;
+  $('dash-last').textContent = state.lastRun ? `Последний сбор: ${new Date(state.lastRun.at).toLocaleString('ru-RU')} · ${state.lastRun.summary}` : 'Сбора ещё не было.';
+  progress(state.status);
+ }
+ function progress(status) {
+  const running = !!status?.running;
+  $('dash-collect').textContent = running ? 'Остановить сбор' : 'Собрать данные сейчас';
+  if (running) $('dash-status').textContent = `Сбор: ${status.done} из ${status.total || '…'}${status.current ? ` · ${status.current}` : ''}`;
+  if (running && !timer) timer = setInterval(async () => {
+   const s = await call('status').catch(() => null);
+   progress(s);
+   if (!s?.running) { clearInterval(timer); timer = null; if (s?.summary) $('dash-status').textContent = s.summary; call('get').then(render).catch(() => {}); }
+  }, 1500);
+ }
+ $('dash-save').addEventListener('click', async () => {
+  try {
+   render(await call('save', {url: $('dash-url').value, token: $('dash-token').value, autoDaily: $('dash-auto').checked}));
+   $('dash-token').value = '';
+   $('dash-status').textContent = 'Сохранено.';
+  } catch (error) { $('dash-status').textContent = error.message; }
+ });
+ $('dash-test').addEventListener('click', async () => {
+  $('dash-status').textContent = 'Проверяем…';
+  try { await call('test'); $('dash-status').textContent = 'Связь с дашбордом есть, токен принят.'; }
+  catch (error) { $('dash-status').textContent = error.message; }
+ });
+ $('dash-collect').addEventListener('click', async () => {
+  try {
+   const status = await call('status');
+   if (status.running) { await call('cancel'); $('dash-status').textContent = 'Останавливаем после текущего ресурса…'; return; }
+   progress(await call('collect'));
+   $('dash-status').textContent = 'Сбор запущен: расширение откроет Search Console в фоновой вкладке.';
+   progress({running: true, done: 0, total: 0});
+  } catch (error) { $('dash-status').textContent = error.message; }
+ });
+ $('dash-open').addEventListener('click', async () => {
+  const state = await call('get').catch(() => null);
+  chrome.tabs.create({url: state?.url || 'http://127.0.0.1:8765'});
+ });
+ call('get').then(render).catch(error => { $('dash-status').textContent = error.message; });
+})();
