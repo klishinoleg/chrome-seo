@@ -46,6 +46,13 @@
    progress({running: true, done: 0, total: 0});
   } catch (error) { $('dash-status').textContent = error.message; }
  });
+ $('dash-import').addEventListener('click', async () => {
+  $('dash-import').disabled = true;
+  $('dash-status').textContent = 'Переносим историю ссылок из расширения в дашборд…';
+  try { $('dash-status').textContent = (await call('importHistory')).summary; }
+  catch (error) { $('dash-status').textContent = error.message; }
+  finally { $('dash-import').disabled = false; }
+ });
  $('dash-open').addEventListener('click', async () => {
   const state = await call('get').catch(() => null);
   chrome.tabs.create({url: state?.url || 'https://gsc.klishinoleg.work'});

@@ -136,6 +136,50 @@
   return status;
  }
 
+ // ---- history import: the extension's own Top linking sites history (IndexedDB) ----
+ function storedHistories() {
+  return new Promise((resolve, reject) => {
+   const request = indexedDB.open('seoGscHistory1', 1);
+   // Never create the history database as a side effect of a read.
+   request.onupgradeneeded = () => request.transaction.abort();
+   request.onerror = () => request.error?.name === 'AbortError' ? resolve([]) : reject(request.error);
+   request.onsuccess = () => {
+    const db = request.result;
+    if (!db.objectStoreNames.contains('resources')) { db.close(); resolve([]); return; }
+    const tx = db.transaction('resources', 'readonly');
+    const action = tx.objectStore('resources').getAll();
+    let result = [];
+    action.onsuccess = () => { result = action.result || []; };
+    tx.oncomplete = () => { db.close(); resolve(result.map(item => item?.history).filter(h => h?.resourceId)); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('Чтение истории прервано.')); };
+   };
+  });
+ }
+ function historyPayload(history) {
+  const days = (history.days || []).filter(d => d.complete && Array.isArray(d.rows)).map(d => ({
+   captured_at: d.lastCheckedAt || d.capturedAt, complete: true,
+   total_links: d.rows.reduce((sum, r) => sum + (r.links || 0), 0),
+   domains: d.rows.map(r => ({domain: r.domain, links: r.links, target_pages: r.targetPages || 0})),
+  }));
+  return {resource_id: history.resourceId, days, first_seen: history.firstSeen || {}};
+ }
+ async function importHistory() {
+  const histories = await storedHistories();
+  const results = [];
+  for (const history of histories) {
+   const payload = historyPayload(history);
+   if (!payload.days.length && !Object.keys(payload.first_seen).length) continue;
+   try {
+    const out = await api('/api/ingest/links/history', {method: 'POST', body: JSON.stringify(payload)});
+    results.push({resource: history.resourceId, days: payload.days.length, imported: out.imported_days, updates: out.updates});
+   } catch (error) { results.push({resource: history.resourceId, days: payload.days.length, error: error.message}); }
+  }
+  const ok = results.filter(r => !r.error);
+  return {resources: histories.length, results,
+   summary: histories.length ? `История ссылок: ${ok.length} из ${results.length} ресурсов перенесено, новых дней ${ok.reduce((s, r) => s + r.imported, 0)}, апдейтов найдено ${ok.reduce((s, r) => s + r.updates, 0)}.${results.length > ok.length ? ` Ошибки: ${results.filter(r => r.error).map(r => `${r.resource}: ${r.error}`).join('; ').slice(0, 300)}` : ''}`
+    : 'В расширении нет сохранённой истории ссылок.'};
+ }
+
  async function dispatch(message) {
   switch (message.action) {
    case 'get': {
@@ -152,6 +196,7 @@
    case 'collect': void collect('manual'); return status;
    case 'cancel': cancelled = true; return status;
    case 'status': return status;
+   case 'importHistory': return importHistory();
    default: throw new Error('Неизвестное действие дашборда.');
   }
  }
@@ -166,8 +211,12 @@
 
  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || message.type !== 'seoDashboard') return false;
+  if (message.action === 'importHistory' && !(sender?.id === chrome.runtime.id && sender.url?.startsWith(chrome.runtime.getURL('')))) {
+   sendResponse({ok: false, error: 'Перенос истории запускается только из настроек расширения.'});
+   return false;
+  }
   dispatch(message).then(result => sendResponse({ok: true, result}), error => sendResponse({ok: false, error: error.message || String(error)}));
   return true;
  });
- globalThis.SeoDashboard = {dispatch, collect, normalizeUrl};
+ globalThis.SeoDashboard = {dispatch, collect, normalizeUrl, historyPayload};
 })();
