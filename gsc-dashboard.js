@@ -4,7 +4,8 @@
 (() => {
  const KEY = 'seoDashboard';
  const ALARM = 'seoDashboardDaily';
- const DEFAULT_URL = 'http://127.0.0.1:8765';
+ const DEFAULT_URL = 'https://gsc.klishinoleg.work';
+ const REMOTE_HOSTS = ['gsc.klishinoleg.work']; // must match https host_permissions in manifest.json
  const GSC = 'https://search.google.com/search-console';
  let status = {running: false};
  let cancelled = false;
@@ -20,8 +21,10 @@
  }
  function normalizeUrl(value) {
   const url = new URL(String(value || DEFAULT_URL).trim());
-  if (!['127.0.0.1', 'localhost'].includes(url.hostname) || url.protocol !== 'http:')
-   throw new Error('Адрес дашборда должен быть локальным: http://127.0.0.1:порт или http://localhost:порт.');
+  const local = ['127.0.0.1', 'localhost'].includes(url.hostname) && url.protocol === 'http:';
+  const remote = REMOTE_HOSTS.includes(url.hostname) && url.protocol === 'https:';
+  if (!local && !remote)
+   throw new Error('Адрес дашборда: https://gsc.klishinoleg.work или локальный http://127.0.0.1:порт / http://localhost:порт.');
   return url.origin;
  }
  function localDay(date = new Date()) {
@@ -34,7 +37,7 @@
   try {
    response = await fetch(`${url}${path}`, {...options, headers: {'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(options.headers || {})}});
   } catch {
-   throw new Error(`Дашборд недоступен по адресу ${url}. Запустите: python -m seo_dashboard serve`);
+   throw new Error(`Дашборд недоступен по адресу ${url}. Проверьте адрес и что сервис запущен.`);
   }
   if (response.status === 401) throw new Error('Дашборд отклонил токен. Скопируйте токен заново: python -m seo_dashboard token');
   if (!response.ok) throw new Error(`Дашборд ответил ${response.status}: ${(await response.text()).slice(0, 200)}`);
