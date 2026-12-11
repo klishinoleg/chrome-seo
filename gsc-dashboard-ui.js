@@ -12,6 +12,12 @@
   $('dash-url').value = state.url;
   $('dash-token').placeholder = state.hasToken ? 'Токен сохранён (пустое поле оставляет его)' : 'Токен из `python -m seo_dashboard token`';
   $('dash-auto').checked = state.autoDaily;
+  $('dash-time').value = state.dailyTime || '00:15';
+  $('dash-zone').value = state.dailyZone || 'Europe/Berlin';
+  $('dash-time').disabled = $('dash-zone').disabled = !state.autoDaily;
+  $('dash-next').textContent = state.autoDaily && state.nextDaily
+   ? `Следующий запуск: ${new Date(state.nextDaily).toLocaleString('ru-RU', {dateStyle: 'short', timeStyle: 'short'})} по времени этого компьютера. Chrome должен быть открыт; если он был закрыт, сбор начнётся в течение 5 минут после запуска.`
+   : 'Автосбор выключен. По умолчанию 00:15 по Берлину — через 15 минут после ночного сбора дашборда из API.';
   $('dash-last').textContent = state.lastRun ? `Последний сбор: ${new Date(state.lastRun.at).toLocaleString('ru-RU')} · ${state.lastRun.summary}` : 'Сбора ещё не было.';
   progress(state.status);
  }
@@ -27,11 +33,13 @@
  }
  $('dash-save').addEventListener('click', async () => {
   try {
-   render(await call('save', {url: $('dash-url').value, token: $('dash-token').value, autoDaily: $('dash-auto').checked}));
+   render(await call('save', {url: $('dash-url').value, token: $('dash-token').value, autoDaily: $('dash-auto').checked,
+    dailyTime: $('dash-time').value, dailyZone: $('dash-zone').value}));
    $('dash-token').value = '';
    $('dash-status').textContent = 'Сохранено.';
   } catch (error) { $('dash-status').textContent = error.message; }
  });
+ $('dash-auto').addEventListener('change', () => { $('dash-time').disabled = $('dash-zone').disabled = !$('dash-auto').checked; });
  $('dash-test').addEventListener('click', async () => {
   $('dash-status').textContent = 'Проверяем…';
   try { await call('test'); $('dash-status').textContent = 'Связь с дашбордом есть, токен принят.'; }

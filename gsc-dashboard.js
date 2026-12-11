@@ -12,7 +12,7 @@
 
  async function settings() {
   const stored = (await chrome.storage.local.get(KEY))[KEY] || {};
-  return {url: DEFAULT_URL, token: '', autoDaily: false, lastRunDay: null, lastRun: null, ...stored};
+  return {url: DEFAULT_URL, token: '', autoDaily: false, lastRunDay: null, lastRun: null, lastDailyAt: null, dailyTime: '00:15', dailyZone: 'Europe/Berlin', ...stored};
  }
  async function saveSettings(patch) {
   const next = {...await settings(), ...patch};
@@ -180,17 +180,27 @@
     : 'В расширении нет сохранённой истории ссылок.'};
  }
 
+ function view(s) {
+  return {url: s.url, hasToken: !!s.token, autoDaily: s.autoDaily, dailyTime: s.dailyTime, dailyZone: s.dailyZone,
+   nextDaily: s.autoDaily ? new Date(nextDailyDue(Date.now(), s.dailyTime, s.dailyZone)).toISOString() : null,
+   lastRun: s.lastRun, status};
+ }
  async function dispatch(message) {
   switch (message.action) {
    case 'get': {
     const s = await settings();
-    return {url: s.url, hasToken: !!s.token, autoDaily: s.autoDaily, lastRun: s.lastRun, status};
+    return view(s);
    }
    case 'save': {
     const patch = {url: normalizeUrl(message.url), autoDaily: !!message.autoDaily};
+    if (message.dailyTime !== undefined) patch.dailyTime = normalizeTime(message.dailyTime);
+    if (message.dailyZone !== undefined) {
+     if (!ZONES.includes(message.dailyZone)) throw new Error('Неизвестный часовой пояс.');
+     patch.dailyZone = message.dailyZone;
+    }
     if (typeof message.token === 'string' && message.token.trim()) patch.token = message.token.trim();
     const s = await saveSettings(patch);
-    return {url: s.url, hasToken: !!s.token, autoDaily: s.autoDaily, lastRun: s.lastRun, status};
+    return view(s);
    }
    case 'test': return api('/api/ingest/ping');
    case 'collect': void collect('manual'); return status;
@@ -201,12 +211,44 @@
   }
  }
 
- async function maybeDaily() {
+ // Daily run, by default 00:15 Europe/Berlin: 15 minutes after the dashboard's own nightly sync.
+ const ZONES = ['Europe/Berlin', 'Europe/Moscow', 'UTC'];
+ function normalizeTime(value) {
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(String(value || '').trim());
+  if (!match) throw new Error('Время запуска: ЧЧ:ММ, например 00:15.');
+  return `${match[1].padStart(2, '0')}:${match[2]}`;
+ }
+ function zoneOffsetMs(instant, timeZone) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'})
+   .formatToParts(new Date(instant)).filter(p => p.type !== 'literal').map(p => [p.type, Number(p.value)]));
+  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second) - Math.floor(instant / 1000) * 1000;
+ }
+ // The most recent 00:15 Berlin time at or before `now` (ms since epoch).
+ function dailyAt(dayShift, now, time, zone) {
+  const [hours, minutes] = time.split(':').map(Number);
+  const local = new Date(now + zoneOffsetMs(now, zone) + dayShift * 86400000);
+  const guess = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), hours, minutes);
+  return guess - zoneOffsetMs(guess, zone);
+ }
+ // The most recent scheduled moment at or before `now` (ms since epoch).
+ function lastDailyDue(now = Date.now(), time = '00:15', zone = 'Europe/Berlin') {
+  for (const shift of [0, -1]) { const due = dailyAt(shift, now, time, zone); if (due <= now) return due; }
+  return dailyAt(-2, now, time, zone);
+ }
+ function nextDailyDue(now = Date.now(), time = '00:15', zone = 'Europe/Berlin') {
+  for (const shift of [0, 1, 2]) { const due = dailyAt(shift, now, time, zone); if (due > now) return due; }
+  return now;
+ }
+ async function maybeDaily(now = Date.now()) {
   const s = await settings();
-  if (!s.autoDaily || !s.token || status.running || s.lastRunDay === localDay() || new Date().getHours() < 8) return;
+  if (!s.autoDaily || !s.token || status.running) return;
+  const due = lastDailyDue(now, s.dailyTime, s.dailyZone);
+  // One attempt per night; if Chrome was closed at 00:15, the run happens as soon as it is open.
+  if (s.lastDailyAt && Date.parse(s.lastDailyAt) >= due) return;
+  await saveSettings({lastDailyAt: new Date(now).toISOString()});
   await collect('daily');
  }
- chrome.alarms?.create(ALARM, {periodInMinutes: 60, delayInMinutes: 2});
+ chrome.alarms?.create(ALARM, {periodInMinutes: 5, delayInMinutes: 1});
  chrome.alarms?.onAlarm.addListener(alarm => { if (alarm.name === ALARM) void maybeDaily(); });
 
  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -218,5 +260,5 @@
   dispatch(message).then(result => sendResponse({ok: true, result}), error => sendResponse({ok: false, error: error.message || String(error)}));
   return true;
  });
- globalThis.SeoDashboard = {dispatch, collect, normalizeUrl, historyPayload};
+ globalThis.SeoDashboard = {dispatch, collect, normalizeUrl, historyPayload, lastDailyDue, nextDailyDue, normalizeTime};
 })();

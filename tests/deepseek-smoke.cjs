@@ -160,7 +160,7 @@ const check = (condition, label) => { assert.ok(condition, label); checks++; con
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json')));
   const allowedHosts = ['api.deepseek.com', 'api.keywordseverywhere.com', 'openpagerank.keywordseverywhere.com', 'google.com', 'www.google.com', 'google.ru', 'www.google.ru', 'yandex.com', 'www.yandex.com', 'yandex.ru', 'www.yandex.ru', 'wordstat.yandex.ru', 'search.google.com'];
   const localDashboard = ['http://127.0.0.1/*', 'http://localhost/*', 'https://gsc.klishinoleg.work/*'];
-  check(manifest.host_permissions.every(pattern => localDashboard.includes(pattern) || allowedHosts.some(host => pattern === `https://${host}/*`)) && manifest.version === '0.1.20', 'release permits only configured provider/search hosts, the dashboard and version 0.1.20');
+  check(manifest.host_permissions.every(pattern => localDashboard.includes(pattern) || allowedHosts.some(host => pattern === `https://${host}/*`)) && manifest.version === '0.1.21', 'release permits only configured provider/search hosts, the dashboard and version 0.1.21');
   check(errors.length === 0, 'AI and settings flows have no uncaught JavaScript exceptions');
   await popup.locator('[data-tab="ai"]').click();
   await popup.screenshot({ path: path.join(screenshots, 'chrome-seo-deepseek.png') });

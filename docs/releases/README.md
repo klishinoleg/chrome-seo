@@ -26,3 +26,4 @@
 | [0.1.18](0.1.18.md) | Сбор ссылок и индексирования в SEO-дашборд | [Выпуск 0.1.18](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.18.md) |
 | [0.1.19](0.1.19.md) | Дашборд на сервере gsc.klishinoleg.work | [Выпуск 0.1.19](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.19.md) |
 | [0.1.20](0.1.20.md) | Перенос истории ссылок в дашборд | [Выпуск 0.1.20](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.20.md) |
+| [0.1.21](0.1.21.md) | Ночной автосбор в 00:15 по Берлину | [Выпуск 0.1.21](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.21.md) |
