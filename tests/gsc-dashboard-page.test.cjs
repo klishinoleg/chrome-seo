@@ -49,6 +49,13 @@ const index = `<main><div>Последнее обновление: 07.12.2026</d
  const total = await run(linksOverview, 'linksTotal');
  check(total.total === 191776, 'links total is read with a non-breaking thousands separator');
 
+ const zero = await run(linksOverview.replace(/191.776/, '0'), 'linksTotal');
+ check(zero.total === 0 && zero.empty, 'zero external links mark the report empty');
+
+ const started = Date.now();
+ const none = await run('<main><div>Сайты, ссылающиеся чаще всего</div><div>Нет данных</div></main>', 'domains');
+ check(none.empty && none.rows.length === 0 && Date.now() - started < 5000, 'empty domain report returns at once instead of waiting 30 s');
+
  const paged = await run(drilldown, 'domains');
  check(paged.total === 5 && paged.complete && paged.rows.length === 5, 'paged domain table is walked to the end');
  check(paged.rows.find(r => r.domain === 'gosuslugi.ru').links === 25 && paged.rows[0].target_pages === 900, 'domain rows keep links and target pages');

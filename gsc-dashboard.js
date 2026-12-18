@@ -76,8 +76,10 @@
   try {
    await open(tabId, pageUrl('links', resourceId));
    const overview = await read(tabId, 'linksTotal');
-   await open(tabId, pageUrl('links/drilldown', resourceId, {type: 'DOMAIN'}));
-   const table = overview.empty ? {rows: [], total: 0, complete: true} : await read(tabId, 'domains');
+   // No external links: the domain table never renders, so don't open it (that used to cost a 30 s wait per site).
+   const empty = overview.empty || overview.total === 0;
+   if (!empty) await open(tabId, pageUrl('links/drilldown', resourceId, {type: 'DOMAIN'}));
+   const table = empty ? {rows: [], total: 0, complete: true} : await read(tabId, 'domains');
    const upload = await api('/api/ingest/links', {method: 'POST', body: JSON.stringify({
     resource_id: resourceId, captured_at: new Date().toISOString(), total_links: overview.total,
     domains: table.rows, complete: table.complete, source: 'extension'})});

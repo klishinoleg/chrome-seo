@@ -2,7 +2,7 @@
 // Readers for Search Console report pages, injected by the dashboard collector (gsc-dashboard.js).
 // They only read the page (and press the table's own pager); nothing is sent from here.
 (() => {
- const revision = 1;
+ const revision = 2;
  if (globalThis.SeoGscDashboardPage?.revision === revision) return;
  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
  const digits = text => {
@@ -33,7 +33,7 @@
   const found = await until(() => {
    const text = document.body.innerText;
    const match = text.match(/(?:Внешние ссылки|External links)\s*(?:Всего|Total)\s*:?[ \u00a0]*(\d[\d \u00a0\u202f.,]*)/i);
-   if (match) return {total: digits(match[1])};
+   if (match) { const total = digits(match[1]); return total === 0 ? {total, empty: true} : {total}; }
    if (/(?:Сайты, ссылающиеся чаще всего|Top linking sites)/i.test(text) && noData()) return {total: 0, empty: true};
    return null;
   });
@@ -76,11 +76,14 @@
   return true;
  }
  async function domains() {
+  // An empty report never draws the table: stop as soon as the page says "No data".
   const first = await until(() => {
    const table = domainTable(), info = table && pager(table);
    if (table && info) return {table, info};
+   if (/(?:Сайты, ссылающиеся чаще всего|Top linking sites)/i.test(document.body.innerText) && noData()) return {empty: true};
    return null;
   });
+  if (first?.empty) return {rows: [], total: 0, complete: true, empty: true};
   if (!first) {
    if (noData()) return {rows: [], total: 0, complete: true, empty: true};
    throw new Error('Таблица «Сайты, ссылающиеся чаще всего» не загрузилась.');
