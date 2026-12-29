@@ -24,6 +24,8 @@
 | [0.1.16](0.1.16.md) | Свежее чтение Search Console после переключения проекта | [1849fda](https://github.com/klishinoleg/chrome-seo/commit/1849fda) |
 | [0.1.17](0.1.17.md) | Надёжное сохранение GSC и возрастная окраска строк | [Выпуск 0.1.17](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.17.md) |
 | [0.1.18](0.1.18.md) | Сбор ссылок и индексирования в SEO-дашборд | [Выпуск 0.1.18](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.18.md) |
-| [0.1.19](0.1.19.md) | Дашборд на сервере и наблюдения счётчиков аналитики | [Выпуск 0.1.19](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.19.md) |
+| [0.1.19](0.1.19.md) | Дашборд на сервере gsc.klishinoleg.work | [Выпуск 0.1.19](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.19.md) |
 | [0.1.20](0.1.20.md) | Перенос истории ссылок в дашборд | [Выпуск 0.1.20](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.20.md) |
 | [0.1.21](0.1.21.md) | Ночной автосбор в 00:15 по Берлину | [Выпуск 0.1.21](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.21.md) |
+| [0.1.22](0.1.22.md) | Быстрое завершение пустых отчётов ссылок | [8009ca6](https://github.com/klishinoleg/chrome-seo/commit/8009ca6) |
+| [0.1.23](0.1.23.md) | Все возможности дашборда и наблюдения аналитики | [Выпуск 0.1.23](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.23.md) |
