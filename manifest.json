@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "SEO / инспектор",
-  "version": "0.1.22",
+  "version": "0.1.19",
   "description": "META, ключевые слова, микроразметка и внешние ссылки текущей страницы.",
   "permissions": [
     "activeTab",
     "scripting",
     "storage",
-    "alarms"
+    "alarms",
+    "webRequest"
   ],
   "action": {
     "default_popup": "popup.html",
@@ -20,6 +21,18 @@
     "128": "icons/icon128.png"
   },
   "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "analytics-page.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": false
+    },
     {
       "matches": [
         "https://google.com/*",
@@ -78,6 +91,9 @@
     "https://search.google.com/*",
     "http://127.0.0.1/*",
     "http://localhost/*",
-    "https://gsc.klishinoleg.work/*"
-  ]
+    "https://gsc.klishinoleg.work/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "minimum_chrome_version": "111"
 }

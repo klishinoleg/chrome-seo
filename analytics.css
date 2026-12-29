@@ -1,0 +1,3 @@
+#analytics-counters{display:flex;gap:4px;flex-wrap:wrap;max-width:240px;flex:none}#analytics-counters button{padding:2px 5px;font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#analytics-counters .analytics-ym{color:#ff9898;border-color:#b96161}#analytics-counters .analytics-google{color:#bbef9c;border-color:#679d50}#analytics-dialog{width:600px;max-width:90vw;max-height:80vh;overflow:auto;border:1px solid #a5b29a;border-radius:6px;background:#f5f5ee;color:#151916;padding:18px}#analytics-dialog::backdrop{background:#0006}#analytics-close{float:right}#analytics-observations p{font-size:12px;overflow-wrap:anywhere}#analytics-dialog .analytics-caveat{font-size:11px;clear:both}
+
+#analytics-counters:not(:empty){margin-top:5px}
