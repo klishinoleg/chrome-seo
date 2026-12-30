@@ -3,6 +3,7 @@
   'use strict';
   if (window !== window.top || !/^https?:$/.test(location.protocol) || window.__chromeSeoAnalyticsV1) return;
   const startedAt = Date.now(), counters = [], events = [];
+  const startedLate = document.readyState !== 'loading';
   let dropped = 0, updatedAt = startedAt, callDepth = 0;
   const seenCommands = new WeakSet(), wrapped = new WeakMap(), watchedArrays = new WeakMap();
   const gaIds = new Set();
@@ -148,6 +149,18 @@
         const match = url.pathname.match(/\/(?:watch|tag)\/(\d+)/); if (match) counter('yandex', match[1], 'script');
       }
     });
+    // Parse only counter declarations/known provider URLs. Never execute page text
+    // or infer historical events from source code.
+    let remaining = 262144;
+    for (const node of Array.from(document.querySelectorAll('script:not([src]),noscript')).slice(0, 200)) {
+      if (remaining <= 0) break;
+      const text = String(node.textContent || '').slice(0, Math.min(32768, remaining));
+      remaining -= text.length;
+      for (const match of text.matchAll(/\bym\s*\(\s*['"]?(\d{1,20})['"]?\s*,\s*['"]init['"]/g)) counter('yandex', match[1], 'script');
+      for (const match of text.matchAll(/\(\s*window\s*,\s*document\s*,\s*['"]script['"]\s*,\s*['"][\w-]+['"]\s*,\s*['"](GTM-[A-Z0-9]+)['"]/g)) counter('gtm', match[1], 'script');
+      for (const match of text.matchAll(/https?:\/\/(?:www\.)?googletagmanager\.com\/(?:ns\.html|gtm\.js)\?id=(GTM-[A-Z0-9]+)(?=[&'"\s<>]|$)/g)) counter('gtm', match[1], 'script');
+      for (const match of text.matchAll(/https?:\/\/mc\.yandex\.(?:ru|com)\/watch\/(\d{1,20})(?=[?/'"\s<>]|$)/g)) counter('yandex', match[1], 'script');
+    }
     observe(() => {
       const registry = window.Ya && window.Ya.Metrika2;
       if (registry && typeof registry.counters === 'function') {
@@ -164,7 +177,7 @@
   Object.defineProperty(window, '__chromeSeoAnalyticsV1', { configurable: true, value: Object.freeze({
     snapshot() {
       observe(scripts);
-      return { version: 1, startedAt, updatedAt, counters: counters.map(item => ({ ...item })), events: events.map(item => ({ ...item })), dropped };
+      return { version: 1, startedAt, startedLate, updatedAt, counters: counters.map(item => ({ ...item })), events: events.map(item => ({ ...item })), dropped };
     }
   }) });
   for (const name of ['ym', 'gtag', 'ga', 'dataLayer']) watch(name);

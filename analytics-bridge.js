@@ -16,21 +16,31 @@
       }
       return [row];
     });
-    return { version: 1, startedAt: Number.isFinite(value.startedAt) ? value.startedAt : 0,
+    return { version: 1, startedAt: Number.isFinite(value.startedAt) ? value.startedAt : 0, startedLate: value.startedLate === true,
       updatedAt: Number.isFinite(value.updatedAt) ? value.updatedAt : 0,
       counters: rows(value.counters, false), events: rows(value.events, true),
       dropped: Number.isSafeInteger(value.dropped) && value.dropped >= 0 ? value.dropped : 0 };
   }
   async function readSnapshot(tabId) {
     if (!Number.isInteger(tabId) || tabId < 0) return null;
-    const results = await chrome.scripting.executeScript({
-      target: { tabId, frameIds: [0] }, world: 'MAIN',
+    const read = target => chrome.scripting.executeScript({
+      target, world: 'MAIN',
       func: () => {
         const observer = window.__chromeSeoAnalyticsV1;
         return observer && typeof observer.snapshot === 'function' ? observer.snapshot() : null;
       }
     });
-    const result = results && results[0], page = sanitize(result && result.result);
+    const results = await read({ tabId, frameIds: [0] });
+    let result = results && results[0], page = sanitize(result && result.result);
+    if (!page && result && typeof result.documentId === 'string' && result.documentId) {
+      const documentId = result.documentId;
+      const target = { tabId, documentIds: [documentId] };
+      await chrome.scripting.executeScript({ target, world: 'MAIN', files: ['analytics-page.js'] });
+      const fresh = await read(target);
+      result = fresh && fresh[0];
+      if (!result || result.documentId !== documentId) return null;
+      page = sanitize(result.result);
+    }
     if (!page) return null;
     if (typeof result.documentId !== 'string' || !result.documentId) return page;
     let network = null;
@@ -49,7 +59,7 @@
       if (!counters.some(known => known.kind === item.kind && known.id === item.id)) counters.push(item);
     }
     const combinedEvents = [...page.events, ...network.events].sort((a, b) => a.timestamp - b.timestamp);
-    return { version: 1, startedAt: Math.min(page.startedAt, network.startedAt),
+    return { version: 1, startedAt: Math.min(page.startedAt, network.startedAt), startedLate: page.startedLate,
       updatedAt: Math.max(page.updatedAt, network.updatedAt), counters: counters.slice(0, 100),
       events: combinedEvents.slice(-200),
       dropped: page.dropped + network.dropped + Math.max(0, combinedEvents.length - 200) + Math.max(0, counters.length - 100) };

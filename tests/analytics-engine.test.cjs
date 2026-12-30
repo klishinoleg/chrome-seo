@@ -5,15 +5,22 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../analytics-page.js'), 'utf8');
 let checks = 0;
 function ok(value, message) { assert.ok(value, message); checks++; }
-function fixture(initial = {}) {
+function fixture(initial = {}, staticText = [], readyState = 'loading') {
   const intervals = [], window = { ...initial }; window.top = window;
   const context = { window, location: { protocol: 'https:', href: 'https://example.test/' },
-    document: { querySelectorAll: () => [] }, URL, Date, setInterval: fn => intervals.push(fn),
+    document: { readyState, querySelectorAll: selector => selector.includes('not(') ? staticText.map(textContent => ({ textContent })) : [] }, URL, Date, setInterval: fn => intervals.push(fn),
     MutationObserver: class { observe() {} } };
   vm.createContext(context); vm.runInContext(source, context);
   return { window, read: () => window.__chromeSeoAnalyticsV1.snapshot(), tick: () => intervals.forEach(fn => fn()) };
 }
 const queued = ['123', 'reachGoal', 'early_goal', { secret: 'hidden' }];
+const staticPage = fixture({}, [
+ "(function(){})(window,document,'script','dataLayer','GTM-NFMCGHQ'); ym(99842588,'init',{secret:'hidden'}); ym(99842588,'reachGoal','not_observed');",
+ '<iframe src="https://www.googletagmanager.com/ns.html?id=GTM-OLD123"></iframe><img src="https://mc.yandex.ru/watch/142778"><img src="https://mc.yandex.ru/watch/99842588">'
+], 'complete');
+ok(['GTM-NFMCGHQ', 'GTM-OLD123', '99842588', '142778'].every(id => staticPage.read().counters.some(row => row.id === id)), 'bounded static loader/init/noscript IDs');
+ok(staticPage.read().events.length === 0 && !JSON.stringify(staticPage.read()).includes('hidden'), 'static detection never invents goals or persists payload');
+ok(staticPage.read().startedLate === true, 'late install retained in snapshot');
 const ym = function (...args) { ym.a.push(args); return this; }; ym.a = [queued];
 const f = fixture({ ym, dataLayer: [{ event: 'early_layer', token: 'hidden' }, ['config', 'G-TEST']] });
 ok(f.read().counters.some(x => x.id === '123'), 'preexisting ym ID');
@@ -124,5 +131,31 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '../analytics-bridge.js'), 
  bridgeContext.chrome.scripting.executeScript = async () => [{ result: f.read(), documentId: 'document-new' }];
  bridgeContext.chrome.runtime.sendMessage = async () => { throw new Error('no receiver'); };
  ok((await bridgeContext.ChromeSeoAnalytics.readSnapshot(9)).events.length === 200, 'older worker fallback');
+ const requests = [];
+ bridgeContext.chrome.scripting.executeScript = async request => {
+   requests.push(request);
+   if (requests.length === 1) return [{ result: null, documentId: 'old-tab-document' }];
+   if (request.files) return [{ documentId: 'old-tab-document' }];
+   return [{ result: staticPage.read(), documentId: 'old-tab-document' }];
+ };
+ const recovered = await bridgeContext.ChromeSeoAnalytics.readSnapshot(9);
+ ok(recovered.startedLate && recovered.counters.length === 4 && recovered.events.length === 0, 'old-tab bootstrap returns fresh late snapshot');
+ ok(requests[1].files[0] === 'analytics-page.js' && requests[1].target.documentIds[0] === 'old-tab-document' && requests[2].target.documentIds[0] === 'old-tab-document', 'bootstrap and fresh read pinned to first document');
+ requests.length = 0;
+ bridgeContext.chrome.scripting.executeScript = async request => {
+   requests.push(request);
+   if (requests.length === 1) return [{ result: null, documentId: 'old-tab-document' }];
+   if (request.files) return [{ documentId: 'old-tab-document' }];
+   return [{ result: staticPage.read(), documentId: 'changed-document' }];
+ };
+ ok(await bridgeContext.ChromeSeoAnalytics.readSnapshot(9) === null, 'document change during bootstrap refused');
+ requests.length = 0;
+ bridgeContext.chrome.scripting.executeScript = async request => {
+   requests.push(request);
+   if (requests.length === 1) return [{ result: null, documentId: 'old-tab-document' }];
+   throw new Error('document no longer exists');
+ };
+ await assert.rejects(bridgeContext.ChromeSeoAnalytics.readSnapshot(9), /document no longer exists/); checks++;
+ ok(requests.length === 2, 'failed pinned injection has no changed-document fallback');
  console.log(`Analytics engine: ${checks} assertions passed`);
 })().catch(error => { console.error(error); process.exitCode = 1; });

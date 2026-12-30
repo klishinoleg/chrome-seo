@@ -29,3 +29,4 @@
 | [0.1.21](0.1.21.md) | Ночной автосбор в 00:15 по Берлину | [Выпуск 0.1.21](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.21.md) |
 | [0.1.22](0.1.22.md) | Быстрое завершение пустых отчётов ссылок | [8009ca6](https://github.com/klishinoleg/chrome-seo/commit/8009ca6) |
 | [0.1.23](0.1.23.md) | Все возможности дашборда и наблюдения аналитики | [Выпуск 0.1.23](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.23.md) |
+| [0.1.24](0.1.24.md) | Стабильная нижняя полоса аналитики и подключение к открытым вкладкам | [Выпуск 0.1.24](https://github.com/klishinoleg/chrome-seo/commits/main/docs/releases/0.1.24.md) |

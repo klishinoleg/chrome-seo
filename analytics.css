@@ -1,3 +1,13 @@
-#analytics-counters{display:flex;gap:4px;flex-wrap:wrap;max-width:240px;flex:none}#analytics-counters button{padding:2px 5px;font-size:10px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#analytics-counters .analytics-ym{color:#ff9898;border-color:#b96161}#analytics-counters .analytics-google{color:#bbef9c;border-color:#679d50}#analytics-dialog{width:600px;max-width:90vw;max-height:80vh;overflow:auto;border:1px solid #a5b29a;border-radius:6px;background:#f5f5ee;color:#151916;padding:18px}#analytics-dialog::backdrop{background:#0006}#analytics-close{float:right}#analytics-observations p{font-size:12px;overflow-wrap:anywhere}#analytics-dialog .analytics-caveat{font-size:11px;clear:both}
-
-#analytics-counters:not(:empty){margin-top:5px}
+/* A reserved band keeps analytics polling independent of header/main geometry. */
+#analytics-counters{display:flex;align-items:center;gap:5px;flex:0 0 36px;height:36px;min-height:36px;max-height:36px;min-width:0;padding:4px 22px;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;white-space:nowrap;border-top:1px solid #d8ddcf;background:#edf1e4;scrollbar-width:thin}
+#analytics-counters button{flex:none;padding:2px 6px;font-size:11px;line-height:18px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#analytics-counters .analytics-ym{color:#8d2525;border-color:#b96161}
+#analytics-counters .analytics-google{color:#27651b;border-color:#679d50}
+#analytics-counters .analytics-hint{flex:none;font-size:10px;line-height:1.3;color:#56604e;white-space:nowrap}
+main{min-height:0}
+footer{flex-shrink:0}
+#analytics-dialog{width:600px;max-width:90vw;max-height:80vh;overflow:auto;border:1px solid #a5b29a;border-radius:6px;background:#f5f5ee;color:#151916;padding:18px}
+#analytics-dialog::backdrop{background:#0006}
+#analytics-close{float:right}
+#analytics-observations p{font-size:12px;overflow-wrap:anywhere}
+#analytics-dialog .analytics-caveat{font-size:11px;clear:both}
